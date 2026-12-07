@@ -167,6 +167,7 @@
       margin: 0 0 12px;
     }
     .rating-choice {
+      appearance: none;
       flex: 1 1 0;
       min-width: 44px;
       max-width: 64px;
@@ -175,25 +176,30 @@
       justify-content: center;
       margin: 0;
       padding: 12px 0;
+      width: auto;
+      height: auto;
       border: 1px solid var(--line);
       border-radius: 12px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
       font-size: 15px;
       font-weight: 600;
       cursor: pointer;
       text-align: center;
       user-select: none;
+      line-height: 1.2;
     }
-    .rating-choice input {
-      position: absolute;
-      opacity: 0;
-      pointer-events: none;
-    }
-    .rating-choice:has(input:checked) {
+    .rating-choice[aria-pressed="true"] {
       border-color: var(--text);
       background: var(--accent);
       color: var(--accent-text);
     }
     .rating-choice:hover { border-color: var(--text); }
+    .rating-choice:focus-visible {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
     .question { margin: 0 0 18px; }
     .q-label {
       display: block;
@@ -239,7 +245,7 @@
     }
     textarea.short { min-height: 88px; }
     textarea:focus { border-color: var(--text); }
-    button {
+    #submit {
       appearance: none;
       border: 0;
       margin-top: 8px;
@@ -253,7 +259,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    button:disabled { opacity: 0.55; cursor: default; }
+    #submit:disabled { opacity: 0.55; cursor: default; }
     .note {
       margin: 16px 0 0;
       color: var(--muted);
@@ -343,24 +349,20 @@
       html += '<p class="q-label">' + esc(q.prompt || "") + "</p>";
       if (options.length) {
         if (isRating) {
-          html += '<div class="rating-row" role="radiogroup" aria-label="' + esc(q.prompt || "Rating") + '">';
+          html += '<div class="rating-row" role="group" aria-label="' + esc(q.prompt || "Rating") + '">';
           options.forEach((opt) => {
             const value = typeof opt === "string" ? opt : (opt.label || opt.value || "");
             html +=
-              '<label class="rating-choice"><input type="radio" name="' + esc(qid) + '" value="' + esc(value) + '">' +
-              '<span>' + esc(value) + "</span></label>";
+              '<button type="button" class="rating-choice" data-group="' + esc(qid) + '" data-value="' + esc(value) + '" aria-pressed="false">' +
+              esc(value) + "</button>";
           });
           html += "</div>";
         } else {
           html += '<div class="choices">';
           options.forEach((opt, i) => {
-            const type = multi ? "checkbox" : "radio";
-            const name = multi ? qid + "-" + i : qid;
             const value = typeof opt === "string" ? opt : (opt.label || opt.value || "");
             html +=
-              '<label class="choice"><input type="' + type + '" name="' + esc(name) + '" value="' + esc(value) + '"' +
-              (multi ? ' data-group="' + esc(qid) + '"' : "") +
-              '> <span>' + esc(value) + "</span></label>";
+              '<label class="choice"><input type="checkbox" name="' + esc(qid) + "-" + i + '" value="' + esc(value) + '" data-group="' + esc(qid) + '"> <span>' + esc(value) + "</span></label>";
           });
           html += "</div>";
         }
@@ -377,7 +379,7 @@
       questionDefs.push({
         id: qid,
         prompt: q.prompt || "",
-        multi,
+        isRating,
         hasOptions: options.length > 0,
         writeIn: showWriteIn,
       });
@@ -422,11 +424,11 @@
       return questionDefs.map((item) => {
         let selected = [];
         if (item.hasOptions) {
-          if (item.multi) {
-            selected = [...document.querySelectorAll('input[data-group="' + item.id + '"]:checked')]
-              .map((input) => input.value);
+          if (item.isRating) {
+            selected = [...document.querySelectorAll('button.rating-choice[data-group="' + item.id + '"][aria-pressed="true"]')]
+              .map((btn) => btn.getAttribute("data-value") || "");
           } else {
-            selected = [...document.querySelectorAll('input[name="' + item.id + '"]:checked')]
+            selected = [...document.querySelectorAll('input[data-group="' + item.id + '"]:checked')]
               .map((input) => input.value);
           }
         }
@@ -435,6 +437,18 @@
         return { id: item.id, question: item.prompt, selected, other };
       });
     }
+
+    sectionsEl.addEventListener("click", (event) => {
+      const btn = event.target.closest("button.rating-choice");
+      if (!btn || !sectionsEl.contains(btn)) return;
+      const row = btn.closest(".rating-row");
+      if (!row) return;
+      const wasPressed = btn.getAttribute("aria-pressed") === "true";
+      row.querySelectorAll("button.rating-choice").forEach((el) => {
+        el.setAttribute("aria-pressed", "false");
+      });
+      if (!wasPressed) btn.setAttribute("aria-pressed", "true");
+    });
 
     formEl.addEventListener("submit", async (event) => {
       event.preventDefault();

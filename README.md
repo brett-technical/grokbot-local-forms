@@ -81,8 +81,8 @@ Interview the requesting bot for question text and options. Do not invent them. 
 ```
 
 - No `options` (or `[]`): open-ended textarea.
-- With `options`: radios (checkboxes if `multi: true`) plus a write-in unless `write_in: false`.
-- `presentation: "rating"` (or numeric 1–N options): compact rating row.
+- With `options`: always checkboxes, never radio buttons; `multi` is accepted but ignored for rendering.
+- `presentation: "rating"` (or numeric 1–N options): compact single-select row of buttons (`aria-pressed`), not radio inputs.
 - Optional `group` clusters sections under a shared heading.
 - Links open in a new tab (`rel=noopener`).
 
